@@ -1,0 +1,22 @@
+{
+  "name": "Lodestone",
+  "identifier": "dev.lodestone.source",
+  "subtitle": "Minecraft on iPhone, through Horizon",
+  "iconURL": "https://raw.githubusercontent.com/CamBoxter/lodestone-ios/main/icon.png",
+  "website": "https://github.com/CamBoxter/lodestone-ios",
+  "apps": [
+    {
+      "name": "Lodestone",
+      "bundleIdentifier": "dev.lodestone.ios",
+      "developerName": "Lodestone",
+      "subtitle": "Minecraft Java 26.3 in Rust, on iPhone",
+      "localizedDescription": "Plays Minecraft Java Edition 26.3 through Horizon, a rewrite of the game in Rust, built for iPhone with no JIT. Sign in with Microsoft, get the game files from Lodestone on your computer, and play with touch controls or a controller. Not affiliated with Mojang or Microsoft.",
+      "iconURL": "https://raw.githubusercontent.com/CamBoxter/lodestone-ios/main/icon.png",
+      "tintColor": "7B8CFF",
+      "category": "games",
+      "appPermissions": { "entitlements": [], "privacy": { "NSLocalNetworkUsageDescription": "Lodestone gets the game files from Lodestone on your computer over Wi-Fi." } },
+      "versions": []
+    }
+  ],
+  "news": []
+}

@@ -2,6 +2,8 @@ name: Build
 
 on:
   push:
+    branches: [main]
+    tags: ["v*"]
   pull_request:
   workflow_dispatch:
 
@@ -89,6 +91,8 @@ jobs:
     if: always()
     runs-on: macos-15
     timeout-minutes: 60
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -147,3 +151,17 @@ jobs:
         with:
           name: Lodestone.ipa
           path: Lodestone.ipa
+      # A version tag (v0.1.0) publishes the IPA and adds it to source.json for SideStore.
+      - name: Publish the release
+        # Only with the real game: never an IPA built on the stand-in library.
+        if: startsWith(github.ref, 'refs/tags/v') && needs.horizon.result == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" Lodestone.ipa --title "Lodestone for iPhone ${TAG#v}" --notes "Install with SideStore: add the source https://raw.githubusercontent.com/${{ github.repository }}/main/source.json"
+          git fetch -q origin main && git checkout -q main
+          BUILD_NUMBER=${{ github.run_number }} python3 tools/source.py "$TAG" Lodestone.ipa
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -qam "source.json: Lodestone ${TAG#v}" && git push -q origin main

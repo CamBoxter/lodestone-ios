@@ -35,3 +35,13 @@ their own version of Horizon.
 Horizon is by Ludovic Marie, the Horizon Team and its contributors, under the LGPL-3.0-or-later
 (earlier parts under MIT). Lodestone isn't affiliated with Horizon, Mojang or Microsoft.
 Minecraft is a trademark of Mojang Synergies AB.
+
+## Installing
+
+Add this source in SideStore (Sources → +), then install Lodestone from it:
+
+    https://raw.githubusercontent.com/CamBoxter/lodestone-ios/main/source.json
+
+SideStore keeps it signed with your Apple ID and shows updates when a new version comes out.
+Then, in Lodestone on your computer, open Settings → iPhone → Send to iPhone, and in the app
+tap Get game files and type the code it shows.
