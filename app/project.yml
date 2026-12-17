@@ -1,0 +1,42 @@
+name: Lodestone
+options:
+  bundleIdPrefix: dev.lodestone
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  Lodestone:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+        excludes: ["*.h"]
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: Lodestone
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        UILaunchScreen: {}
+        UIRequiresFullScreen: true
+        UIStatusBarHidden: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight, UIInterfaceOrientationPortrait]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight, UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown]
+        # Files > On My iPhone > Lodestone: worlds, screenshots and the game files.
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        NSLocalNetworkUsageDescription: Lodestone gets the game files from Lodestone on your computer over Wi-Fi.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        GCSupportsControllerUserInteraction: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.lodestone.ios
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.0"
+        SWIFT_OBJC_BRIDGING_HEADER: Sources/Lodestone-Bridging-Header.h
+        TARGETED_DEVICE_FAMILY: "1,2"
+        LIBRARY_SEARCH_PATHS: "$(PROJECT_DIR)/../build/$(PLATFORM_NAME)"
+        OTHER_LDFLAGS: "-llodestone_horizon $(HORIZON_LDFLAGS)"
+        ENABLE_BITCODE: false
+        DEAD_CODE_STRIPPING: true

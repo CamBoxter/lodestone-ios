@@ -18,6 +18,21 @@ jobs:
           git -C horizon-src remote add origin https://github.com/horizon-rust/horizon.git
           git -C horizon-src fetch -q --depth=1 origin "$(cat horizon/COMMIT)"
           git -C horizon-src checkout -q FETCH_HEAD
+      - name: Get the winit it locks
+        run: |
+          python3 - <<'PY'
+          import hashlib, io, re, tarfile, urllib.request, pathlib
+          lock = pathlib.Path("horizon-src/Cargo.lock").read_text()
+          m = re.search(r'name = "winit"\nversion = "([^"]+)"\nsource = "registry\+[^"]+"\nchecksum = "([0-9a-f]{64})"', lock)
+          version, checksum = m.group(1), m.group(2)
+          data = urllib.request.urlopen(f"https://static.crates.io/crates/winit/winit-{version}.crate").read()
+          assert hashlib.sha256(data).hexdigest() == checksum, "winit's download doesn't match Cargo.lock"
+          out = pathlib.Path("horizon-src/third_party")
+          out.mkdir(exist_ok=True)
+          tarfile.open(fileobj=io.BytesIO(data)).extractall(out, filter="data")
+          (out / f"winit-{version}").rename(out / "winit")
+          print("winit", version)
+          PY
       - name: Change it for iPhone
         run: python3 horizon/patch.py horizon-src
       - name: Rust for iPhone
@@ -50,7 +65,85 @@ jobs:
         with:
           name: horizon-logs
           path: build-*.log
+      - name: What the app links with it
+        if: success()
+        working-directory: horizon-src
+        run: |
+          cargo rustc -p lodestone-horizon --target aarch64-apple-ios --profile fast --crate-type staticlib -- --print native-static-libs 2>&1 \
+            | sed -n 's/.*native-static-libs: //p' | tail -1 > ../link-flags.txt
+          cat ../link-flags.txt
+        env:
+          IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: horizon-ios
+          path: |
+            horizon-src/target/aarch64-apple-ios/fast/liblodestone_horizon.a
+            horizon-src/target/aarch64-apple-ios-sim/fast/liblodestone_horizon.a
+            link-flags.txt
+
+  app:
+    name: The app
+    needs: horizon
+    if: always()
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: horizon-ios
+          path: horizon-lib
+      - name: Horizon, or the stand-in until it builds
+        run: |
+          mkdir -p build/iphoneos build/iphonesimulator
+          if [ -f horizon-lib/horizon-src/target/aarch64-apple-ios/fast/liblodestone_horizon.a ]; then
+            cp horizon-lib/horizon-src/target/aarch64-apple-ios/fast/liblodestone_horizon.a build/iphoneos/
+            cp horizon-lib/horizon-src/target/aarch64-apple-ios-sim/fast/liblodestone_horizon.a build/iphonesimulator/
+            cp horizon-lib/link-flags.txt link-flags.txt
+            echo "Using Horizon"
+          else
+            xcrun -sdk iphoneos clang -arch arm64 -mios-version-min=16.0 -c stub/horizon_stub.c -o stub-ios.o
+            ar rcs build/iphoneos/liblodestone_horizon.a stub-ios.o
+            xcrun -sdk iphonesimulator clang -arch arm64 -mios-simulator-version-min=16.0 -c stub/horizon_stub.c -o stub-sim.o
+            ar rcs build/iphonesimulator/liblodestone_horizon.a stub-sim.o
+            : > link-flags.txt
+            echo "::warning::Horizon didn't build: the app uses the stand-in"
+          fi
+      - name: Xcode project
+        run: |
+          brew install xcodegen
+          cd app && xcodegen
+      - name: Build for the simulator
+        run: |
+          xcodebuild -project app/Lodestone.xcodeproj -scheme Lodestone -sdk iphonesimulator -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath dd CODE_SIGNING_ALLOWED=NO \
+            HORIZON_LDFLAGS="$(cat link-flags.txt)" build | tail -40
+      - name: Pictures from the simulator
+        run: |
+          DEVICE=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')))")
+          xcrun simctl boot "$DEVICE"
+          xcrun simctl bootstatus "$DEVICE" -b
+          xcrun simctl install "$DEVICE" dd/Build/Products/Debug-iphonesimulator/Lodestone.app
+          xcrun simctl launch "$DEVICE" dev.lodestone.ios
+          sleep 8
+          mkdir -p pictures
+          xcrun simctl io "$DEVICE" screenshot pictures/home.png
       - uses: actions/upload-artifact@v4
         with:
-          name: libs
-          path: horizon-src/target/*/fast/liblodestone_horizon.a
+          name: pictures
+          path: pictures
+      - name: Build for iPhone
+        run: |
+          xcodebuild -project app/Lodestone.xcodeproj -scheme Lodestone -sdk iphoneos -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath dd CODE_SIGNING_ALLOWED=NO \
+            HORIZON_LDFLAGS="$(cat link-flags.txt)" build | tail -40
+          mkdir -p Payload
+          cp -R dd/Build/Products/Release-iphoneos/Lodestone.app Payload/
+          zip -qry Lodestone.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Lodestone.ipa
+          path: Lodestone.ipa
