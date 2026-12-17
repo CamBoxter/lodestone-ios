@@ -1,0 +1,56 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  horizon:
+    name: Horizon for iPhone
+    runs-on: macos-15
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get Horizon
+        run: |
+          git init -q horizon-src
+          git -C horizon-src remote add origin https://github.com/horizon-rust/horizon.git
+          git -C horizon-src fetch -q --depth=1 origin "$(cat horizon/COMMIT)"
+          git -C horizon-src checkout -q FETCH_HEAD
+      - name: Change it for iPhone
+        run: python3 horizon/patch.py horizon-src
+      - name: Rust for iPhone
+        run: |
+          rustup update stable --no-self-update
+          rustup default stable
+          rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            horizon-src/target
+          key: horizon-${{ hashFiles('horizon/COMMIT', 'horizon/patch.py', 'horizon/lodestone-horizon/**') }}
+          restore-keys: horizon-
+      - name: Build for the simulator
+        working-directory: horizon-src
+        run: cargo build -p lodestone-horizon --target aarch64-apple-ios-sim --profile fast --keep-going 2>&1 | tee ../build-sim.log
+        env:
+          IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+      - name: Build for iPhone
+        if: always()
+        working-directory: horizon-src
+        run: cargo build -p lodestone-horizon --target aarch64-apple-ios --profile fast --keep-going 2>&1 | tee ../build-ios.log
+        env:
+          IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: horizon-logs
+          path: build-*.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: libs
+          path: horizon-src/target/*/fast/liblodestone_horizon.a
