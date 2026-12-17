@@ -28,7 +28,7 @@ def change_all(path, old, new, why, count):
     """Every `old` in the file, which must appear `count` times."""
     p = root / path
     text = p.read_text()
-    if new in text and old not in text.replace(new, ""):
+    if new in text:
         return
     if text.count(old) != count:
         failed.append(f"{path}: {why} (found {text.count(old)}, expected {count})")
@@ -158,6 +158,46 @@ if winit.is_dir():
         }
 """,
         "put the game's window in the app's scene",
+    )
+
+if winit.is_dir():
+    # Input from the app's touch controls (horizon/winit/lodestone.rs).
+    shutil.copy(here / "winit/lodestone.rs", root / f"{ios}/lodestone.rs")
+    change(f"{ios}/mod.rs", "mod app_state;\n", "mod app_state;\npub mod lodestone;\n", "add the touch controls' input")
+    change(
+        "third_party/winit/src/platform/ios.rs",
+        "use std::os::raw::c_void;\n",
+        "use std::os::raw::c_void;\n\n/// Lodestone: input from the app's touch controls.\npub mod lodestone {\n    pub use crate::platform_impl::lodestone::*;\n}\n",
+        "make the input public",
+    )
+    change(
+        f"{ios}/window.rs",
+        "impl WinitUIWindow {\n    pub(crate) fn new(",
+        """/// Lodestone: the game's window, and whether the game holds the pointer (it's playing).
+pub(crate) static LODESTONE_WINDOW: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+pub(crate) static LODESTONE_GRABBED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+impl WinitUIWindow {
+    pub(crate) fn new(""",
+        "remember the game's window",
+    )
+    change(
+        f"{ios}/window.rs",
+        "        this.setRootViewController(Some(view_controller));\n",
+        "        this.setRootViewController(Some(view_controller));\n        LODESTONE_WINDOW.store(u64::from(this.id()), std::sync::atomic::Ordering::Relaxed);\n",
+        "remember the game's window",
+    )
+    change(
+        f"{ios}/window.rs",
+        """    pub fn set_cursor_grab(&self, _: CursorGrabMode) -> Result<(), ExternalError> {
+        Err(ExternalError::NotSupported(NotSupportedError::new()))
+    }""",
+        """    pub fn set_cursor_grab(&self, mode: CursorGrabMode) -> Result<(), ExternalError> {
+        // Lodestone: the touch controls look around while the game holds the pointer.
+        LODESTONE_GRABBED.store(mode != CursorGrabMode::None, std::sync::atomic::Ordering::Relaxed);
+        Ok(())
+    }""",
+        "know when the game is playing",
     )
 
 if failed:

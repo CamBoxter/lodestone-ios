@@ -29,6 +29,8 @@ enum Horizon {
             "--home", Folders.game.path,
             "--session-file", sessionFile.path,
         ]
+        // The controls go on top once the game's window is there (the call below doesn't return).
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { ControlsWindow.show() }
         // The strings stay alive as long as the game: it runs until the app ends.
         var argv: [UnsafeMutablePointer<CChar>] = args.map { strdup($0)! }
         _ = argv.withUnsafeMutableBufferPointer { buf in
