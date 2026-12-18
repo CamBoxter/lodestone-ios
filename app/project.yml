@@ -40,5 +40,7 @@ targets:
         LIBRARY_SEARCH_PATHS: "$(PROJECT_DIR)/../build/$(PLATFORM_NAME)"
         OTHER_LDFLAGS: "-llodestone_horizon $(HORIZON_LDFLAGS)"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # Horizon is built for Apple chips only (aarch64-apple-ios-sim), not Intel simulators.
+        "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64
         ENABLE_BITCODE: false
         DEAD_CODE_STRIPPING: true
