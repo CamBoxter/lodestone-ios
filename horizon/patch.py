@@ -88,6 +88,33 @@ change(
 )
 change_all("crates/horizon-client-input/src/clipboard.rs", 'target_os = "android"', 'any(target_os = "android", target_os = "ios")', "the game's own clipboard on iOS", 7)
 
+# Places Horizon takes "not macOS" to mean Vulkan: iOS has only Metal, as macOS.
+NO_VK = 'not(any(target_os = "macos", target_os = "ios"))'
+change_all("crates/horizon-hdr/src/lib.rs", 'cfg(not(target_os = "macos"))', f"cfg({NO_VK})", "no Vulkan HDR on iOS", 4)
+change_all("crates/horizon-hdr/src/lib.rs", '#[cfg(target_os = "macos")]', '#[cfg(any(target_os = "macos", target_os = "ios"))]', "no Vulkan HDR on iOS", 1)
+change_all("crates/horizon-client-render/src/gfx/surface_setup.rs", 'cfg(not(target_os = "macos"))', f"cfg({NO_VK})", "no Vulkan device on iOS", 1)
+change_all("crates/horizon-client-render/src/gfx/surface_setup.rs", '#[cfg(target_os = "macos")]\n    let opened = None;', '#[cfg(any(target_os = "macos", target_os = "ios"))]\n    let opened = None;', "no Vulkan device on iOS", 1)
+change(
+    "crates/horizon-client-render/src/gfx.rs",
+    '        #[cfg(not(target_os = "macos"))]\n        wgpu::Backend::Vulkan => horizon_hdr::vulkan_multi_draw_limit',
+    f'        #[cfg({NO_VK})]\n        wgpu::Backend::Vulkan => horizon_hdr::vulkan_multi_draw_limit',
+    "no Vulkan draw limit on iOS",
+)
+
+# winit's key extensions aren't on iOS, as on Android: the same fallbacks.
+change_all("crates/horizon-client-input/src/keybinds.rs", '#[cfg(not(target_os = "android"))]\npub fn learn_layout', '#[cfg(not(any(target_os = "android", target_os = "ios")))]\npub fn learn_layout', "no layout learning on iOS", 1)
+change_all("crates/horizon-client-input/src/keybinds.rs", '#[cfg(target_os = "android")]\npub fn learn_layout', '#[cfg(any(target_os = "android", target_os = "ios"))]\npub fn learn_layout', "no layout learning on iOS", 1)
+change_all("crates/horizon-client-input/src/keybinds.rs", '        #[cfg(not(target_os = "android"))]\n        PhysicalKey::Code(_) => {', '        #[cfg(not(any(target_os = "android", target_os = "ios")))]\n        PhysicalKey::Code(_) => {', "no scancodes on iOS", 1)
+change_all("crates/horizon-client-input/src/keybinds.rs", '        #[cfg(target_os = "android")]\n        PhysicalKey::Code(_) => 0,', '        #[cfg(any(target_os = "android", target_os = "ios"))]\n        PhysicalKey::Code(_) => 0,', "no scancodes on iOS", 1)
+
+W = "crates/horizon-client/src/game/runtime/window_handler.rs"
+change(W, '            #[cfg(not(target_os = "android"))]\n            let layout_key = {', '            #[cfg(not(any(target_os = "android", target_os = "ios")))]\n            let layout_key = {', "the key's own name on iOS, as on Android")
+change(W, '            #[cfg(target_os = "android")]\n            let layout_key =', '            #[cfg(any(target_os = "android", target_os = "ios"))]\n            let layout_key =', "the key's own name on iOS, as on Android")
+
+# Two newer pad functions use hidapi, which Horizon already leaves out on iOS.
+change("crates/horizon-dualsense/src/xbox/device.rs", "#[cfg(not(windows))]\nfn write_bluetooth(", '#[cfg(not(any(windows, target_os = "ios")))]\nfn write_bluetooth(', "no hidapi on iOS")
+change("crates/horizon-dualsense/src/xbox/device.rs", "\nfn log_open(", '\n#[cfg(not(target_os = "ios"))]\nfn log_open(', "no hidapi on iOS")
+
 # iOS gives the main thread 1 MiB; Horizon needs its guest stack, as under Rosetta 2.
 change(
     "crates/horizon-guest-stack/src/lib.rs",

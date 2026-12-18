@@ -13,6 +13,9 @@ crate-type = ["staticlib"]
 horizon-game = { path = "../horizon-game" }
 horizon-guest-stack = { path = "../horizon-guest-stack" }
 
+[lints]
+workspace = true
+
 # The patched winit Horizon uses (horizon/patch.py), for input from the touch controls.
 [target.'cfg(target_os = "ios")'.dependencies]
 winit = "0.30"
